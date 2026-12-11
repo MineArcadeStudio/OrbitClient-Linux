@@ -351,7 +351,13 @@ public final class OrbitHomeScreen extends TitleScreen {
 
 			int y = popupY + 22;
 			if (accountError != null) {
-				UiText.centered(g, accountError, popupX + popupW / 2, y + 8, Theme.O_TEXT_FAINT);
+				// Wider than the popup at most GUI scales: wrap it instead of letting it spill out.
+				List<String> lines = UiText.wrap(accountError, popupW - 16, 2);
+				int lineY = y + 8 - (lines.size() - 1) * 5;
+				for (String line : lines) {
+					UiText.centered(g, line, popupX + popupW / 2, lineY, Theme.O_TEXT_FAINT);
+					lineY += 10;
+				}
 			}
 			UUID current = minecraft.getUser().getProfileId();
 			for (LauncherAccounts.Account a : accounts) {
