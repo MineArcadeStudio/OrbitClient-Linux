@@ -36,10 +36,13 @@ public class OrbitClient implements ClientModInitializer {
 		MixinAudit.runIfRequested();
 		// The client starts on the render thread; laid-out text is only reused there.
 		com.orbitclient.util.TextLayoutCache.init(Thread.currentThread());
-		// Minecraft starts Java headless, which leaves no clipboard for images. Turn that back off
-		// before anything asks AWT, so the Screenshot module can copy pictures without starting
-		// another program. Not on macOS: AWT there takes over the main thread GLFW needs.
-		if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac")) {
+		// Minecraft starts Java headless, which leaves no clipboard for images. On Windows, turn that
+		// back off before anything asks AWT, so the Screenshot module can copy pictures without
+		// starting another program. Not on macOS: AWT there takes over the main thread GLFW needs.
+		// Not on Linux: a desktop AWT needs X11 (and a JRE that isn't the "-headless" package), so it
+		// fails without XWayland, on minimal installs and headless JREs; drawing the Wardrobe icons
+		// would then crash the game. The Screenshot module uses wl-copy / xclip there instead.
+		if (System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")) {
 			System.setProperty("java.awt.headless", "false");
 		}
 		// Before the keys register and options.txt loads, so rebinds from Eclipse Client carry over.

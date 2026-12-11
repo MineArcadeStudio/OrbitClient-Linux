@@ -20,8 +20,14 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
@@ -96,11 +102,14 @@ public class ScreenshotModule extends Module {
 	}
 
 	/**
-	 * Puts the image on the system clipboard through Java's own clipboard (OrbitClient turns off
-	 * Minecraft's headless mode for this at start-up). No other program is ever started: where Java
-	 * has no desktop (macOS, or a headless setup) copying just isn't offered.
+	 * Puts the image on the system clipboard. On Windows this goes through Java's own clipboard
+	 * (OrbitClient turns off Minecraft's headless mode for this at start-up). Linux and other Unix
+	 * desktops hand the PNG to wl-copy (Wayland) or xclip (X11), as Java stays headless there. Where
+	 * neither works (macOS, or no tool installed) copying just isn't offered.
 	 */
 	private static boolean copyImage(File file) {
+		String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+		if (!os.contains("win") && !os.contains("mac")) return copyWithTool(file);
 		try {
 			if (java.awt.GraphicsEnvironment.isHeadless()) return false;
 			Image image = ImageIO.read(file);
@@ -125,5 +134,50 @@ public class ScreenshotModule extends Module {
 		} catch (Throwable e) {
 			return false;
 		}
+	}
+
+	/**
+	 * Copies the PNG with the desktop's own clipboard tool: wl-copy in a Wayland session, else
+	 * xclip under X11 (which also covers XWayland-only setups). Both hand the clipboard to a small
+	 * background process of their own and return straight away, so this barely blocks.
+	 */
+	private static boolean copyWithTool(File file) {
+		List<List<String>> commands = new ArrayList<>();
+		if (isSet("WAYLAND_DISPLAY")) commands.add(List.of("wl-copy", "--type", "image/png"));
+		if (isSet("DISPLAY")) commands.add(List.of("xclip", "-selection", "clipboard", "-t", "image/png", "-i"));
+		for (List<String> command : commands) {
+			Path tool = onPath(command.get(0));
+			if (tool == null) continue;
+			List<String> args = new ArrayList<>(command);
+			args.set(0, tool.toString());
+			try {
+				Process process = new ProcessBuilder(args)
+					.redirectInput(file)
+					.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+					.redirectError(ProcessBuilder.Redirect.DISCARD)
+					.start();
+				if (process.waitFor(3, TimeUnit.SECONDS) && process.exitValue() == 0) return true;
+				process.destroy();
+			} catch (Exception e) {
+				// Try the next tool.
+			}
+		}
+		return false;
+	}
+
+	private static boolean isSet(String env) {
+		String value = System.getenv(env);
+		return value != null && !value.isBlank();
+	}
+
+	private static Path onPath(String name) {
+		String path = System.getenv("PATH");
+		if (path == null) return null;
+		for (String dir : path.split(File.pathSeparator)) {
+			if (dir.isBlank()) continue;
+			Path candidate = Path.of(dir, name);
+			if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) return candidate;
+		}
+		return null;
 	}
 }
