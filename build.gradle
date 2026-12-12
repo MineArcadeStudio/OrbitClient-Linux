@@ -19,7 +19,7 @@ def fabricApiByVersion = [
 	'1.21.5': '0.128.2+1.21.5', '1.21.6': '0.128.2+1.21.6', '1.21.7': '0.129.0+1.21.7',
 	'1.21.8': '0.136.1+1.21.8', '1.21.9': '0.134.1+1.21.9', '1.21.10': '0.138.4+1.21.10',
 	'1.21.11': '0.141.6+1.21.11', '26.1': '0.145.1+26.1', '26.1.1': '0.145.4+26.1.1',
-	'26.1.2': '0.155.3+26.1.2', '26.2': '0.161.0+26.2', '26.3': '0.165.2+26.3'
+	'26.1.2': '0.155.3+26.1.2', '26.2': '0.161.0+26.2', '26.3': '0.165.2+26.3', '26.4': '0.169.3+26.4'
 ]
 def fabricApiVersion = project.findProperty('deps.fabric_api') ?: fabricApiByVersion[mc]
 def minecraftRange = project.findProperty('deps.minecraft_range') ?: "~${mc}"
@@ -262,6 +262,54 @@ tasks.register('exportCosmetics', JavaExec) {
 		['Lcom/mojang/blaze3d/pipeline/RenderPipeline;', 'Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;'],
 		['GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V', 'GameRenderer;renderLevel()V'],
 		['com.mojang.authlib.yggdrasil.ProfileResult', 'com.mojang.authlib.services.ProfileResult'],
+	])
+	// 26.4: screens, widgets and HUD elements are no longer handed the mouse position and partial tick (they ask
+	// the GuiGraphicsExtractor), GUI draws take a GuiPipeline, and textures come from providers (see
+	// com.orbitclient.compat.DynamicTexture). These repeat some every-26.x patterns: the later rule wins.
+	def mouseAndDelta = '\n\t\tint mx = g.mouseX(), my = g.mouseY();\n\t\tfloat delta = g.partialTicks();'
+	oneWay(v.matches('>=26.4'), [
+		['public void render(GuiGraphics g, int mx, int my, float delta) {', 'public void extractRenderState(GuiGraphicsExtractor g) {' + mouseAndDelta],
+		['public void renderBackground(GuiGraphics g, int mx, int my, float delta) {', 'public void extractBackground(GuiGraphicsExtractor g) {' + mouseAndDelta],
+		['super.renderBackground(g, mx, my, delta)', 'super.extractBackground(g)'],
+		['super.render(g, mx, my, delta)', 'super.extractRenderState(g)'],
+		['renderPanorama(g, delta);', 'extractPanorama(g);'],
+		['chatBox.visible = friend != null;', 'chatBox.setVisible(friend != null);'],
+		// HUD elements (Fabric API's HudElement follows Minecraft's Renderable).
+		['(graphics, delta) ->', 'graphics ->'],
+		['original.render(graphics, delta)', 'original.extractRenderState(graphics)'],
+		['element.render(graphics, delta);', 'element.extractRenderState(graphics);'],
+		['scaled(graphics, delta, original, ', 'scaled(graphics, original, '],
+		['private static void scaled(GuiGraphics graphics, DeltaTracker delta, HudElement element, ', 'private static void scaled(GuiGraphicsExtractor graphics, HudElement element, '],
+		['private static void renderTabList(GuiGraphics graphics, DeltaTracker delta) {', 'private static void renderTabList(GuiGraphicsExtractor graphics) {'],
+		['private static void renderMods(GuiGraphics graphics, DeltaTracker delta) {', 'private static void renderMods(GuiGraphicsExtractor graphics) {'],
+		// The tab list decides by itself whether it shows; Orbit animates it, so it draws the contents directly.
+		['tabList.render(graphics, w, scoreboard, objective);', '((com.orbitclient.mixin.PlayerTabOverlayInvoker) tabList).orbit$extractContents(graphics, w, scoreboard, objective);'],
+		// GUI pipelines.
+		['import net.minecraft.client.renderer.RenderPipelines;', 'import net.minecraft.client.gui.GuiPipeline;'],
+		['com.mojang.blaze3d.pipeline.RenderPipeline', 'net.minecraft.client.gui.GuiPipeline'],
+		['Lcom/mojang/blaze3d/pipeline/RenderPipeline;', 'Lnet/minecraft/client/gui/GuiPipeline;'],
+		['RenderPipeline pipeline = blend ? RenderPipelines.GUI_INVERT : RenderPipelines.GUI;', 'GuiPipeline pipeline = blend ? GuiPipeline.INVERT : GuiPipeline.DEFAULT;'],
+		['RenderPipeline pipeline, Identifier sprite', 'GuiPipeline pipeline, Identifier sprite'],
+		['RenderPipelines.GUI_TEXTURED', 'GuiPipeline.TEXTURED'],
+		// Textures.
+		['net.minecraft.client.renderer.texture.DynamicTexture', 'com.orbitclient.compat.DynamicTexture'],
+		['mc.getTextureManager().register(', 'com.orbitclient.compat.DynamicTexture.register(mc.getTextureManager(), '],
+		['Minecraft.getInstance().getTextureManager().register(', 'com.orbitclient.compat.DynamicTexture.register(Minecraft.getInstance().getTextureManager(), '],
+		['mc.getTextureManager().release(', 'com.orbitclient.compat.DynamicTexture.release(mc.getTextureManager(), '],
+		['Minecraft.getInstance().getTextureManager().release(', 'com.orbitclient.compat.DynamicTexture.release(Minecraft.getInstance().getTextureManager(), '],
+		['textures.release(', 'com.orbitclient.compat.DynamicTexture.release(textures, '],
+		['net.minecraft.client.renderer.texture.AbstractTexture', 'net.minecraft.client.renderer.texture.TextureHandle'],
+		['AbstractTexture', 'TextureHandle'],
+		// Smaller changes: Mth.clamp is gone (Java's own), UI sounds take no pitch alone, text is visited with a
+		// limit unless asked otherwise, the mouse handler no longer tells which buttons are held or where it is.
+		['Mth.clamp(', 'Math.clamp('],
+		['SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f)', 'SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK)'],
+		['component.visit((style, part) -> {', 'component.visitUnbounded((style, part) -> {'],
+		['lines.add(line.getString());', 'lines.add(line.getString(net.minecraft.network.chat.FormattedText.DEFAULT_MAX_ITERATION));'],
+		['return GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), button) == GLFW.GLFW_PRESS;', 'return button >= 1 && button <= 5 && (org.lwjgl.sdl.SDLMouse.SDL_GetMouseState((java.nio.FloatBuffer) null, null) & (1 << (button - 1))) != 0;'],
+		['mc.mouseHandler.xpos()', 'mc.mouseHandler.getScaledXPos(mc.getWindow())'],
+		['mc.mouseHandler.ypos()', 'mc.mouseHandler.getScaledYPos(mc.getWindow())'],
+		['MinecraftServicesDiscoveryService.create(mc.getProxy(), true)', 'MinecraftServicesDiscoveryService.create(mc.getProxy(), true, net.minecraft.SharedConstants.getCurrentVersion().id())'],
 	])
 	// 1.21.10 and older draw the cosmetics with RenderType's own factory (RenderTypes is new in 1.21.11).
 	oneWay(v.matches('<=1.21.10'), [
@@ -686,6 +734,14 @@ processResources {
 					.replaceFirst(/^in vec2 texCoord;/, 'layout(location = 0) in vec2 texCoord;')
 					.replaceFirst(/^out vec4 fragColor;/, 'layout(location = 0) out vec4 fragColor;')
 			}
+		}
+	}
+	// 26.4 draws post passes with one screen-filling triangle: its vertex shader replaced core/screenquad.
+	def screenTriangle = stonecutter.current.parsed.matches('>=26.4')
+	inputs.property 'screenTriangle', screenTriangle
+	if (screenTriangle) {
+		filesMatching('assets/orbitclient/post_effect/*.json') {
+			filter { String line -> line.replace('"minecraft:core/screenquad"', '"minecraft:core/screentriangle"') }
 		}
 	}
 }

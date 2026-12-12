@@ -79,6 +79,10 @@ public class DebugToggleModule extends Module {
 	}
 
 	//? if >=1.21.9 {
+	//? if >=26.4 {
+	/*// 26.4: debug entries are in a registry, named by its keys.
+	private net.minecraft.resources.ResourceKey<net.minecraft.client.gui.components.debug.DebugScreenEntry> entry() {
+	*///?} else
 	private Identifier entry() {
 		return hitboxes ? DebugScreenEntries.ENTITY_HITBOXES : DebugScreenEntries.CHUNK_BORDERS;
 	}

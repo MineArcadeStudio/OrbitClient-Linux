@@ -35,7 +35,7 @@ jobs:
             21
             25
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build 1.15 to 26.3
+      - name: Build 1.15 to 26.4
         run: |
           chmod +x gradlew
           ./gradlew build -Pmod_version="${GITHUB_REF_NAME#v}" --no-daemon --max-workers=3
@@ -72,7 +72,7 @@ jobs:
             Orbit Client for Fabric: one jar per Minecraft version (orbit-client-<version>+<Minecraft version>.jar).
             Orbit Launcher installs and updates it automatically, picking the jar for each instance's Minecraft version.
 
-            - 1.15 to 26.3, every release: the full client. Needs Fabric API.
+            - 1.15 to 26.4, every release: the full client. Needs Fabric API.
             - 1.14 to 1.14.4, and 1.8.2 to 1.8.9, 1.9.4, 1.10.2, 1.11.2, 1.12.2 and 1.13.2 (Legacy Fabric): cosmetics
               and the wardrobe only. These need Java 17 or newer, which Orbit Launcher picks by itself.
 
