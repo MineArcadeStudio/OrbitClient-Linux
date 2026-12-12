@@ -22,6 +22,10 @@ public class AbstractContainerScreenMixin {
 		target = "Lnet/minecraft/client/gui/screens/Screen;extractTransparentBackground(Lnet/minecraft/client/gui/GuiGraphics;)V"))
 	*///?} else
 	@Inject(method = "renderBackground", at = @At("HEAD"))
+	//? if >=26.4 {
+	/*// 26.4: screens are no longer handed the mouse position and partial tick.
+	private void orbit$menuBlur(GuiGraphics g, CallbackInfo ci) {
+	*///?} else
 	private void orbit$menuBlur(GuiGraphics g, int mx, int my, float delta, CallbackInfo ci) {
 		if (MenuBlurModule.active() && (Object) this instanceof AbstractContainerScreen<?>) {
 			//? if >=1.21.6 {

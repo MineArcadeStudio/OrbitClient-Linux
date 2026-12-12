@@ -77,6 +77,10 @@ public final class WaypointManager {
 
 	private static long currentSeed() {
 		Minecraft mc = Minecraft.getInstance();
+		//? if >=26.4 {
+		/*// 26.4 servers no longer send the (hashed) seed: worlds are told apart by their spawn alone.
+		return 0;
+		*///?} else
 		return mc.level == null ? 0 : ((BiomeManagerAccessor) mc.level.getBiomeManager()).orbit$getSeed();
 	}
 

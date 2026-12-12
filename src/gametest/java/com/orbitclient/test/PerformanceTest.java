@@ -289,6 +289,10 @@ public class PerformanceTest implements FabricClientGameTest {
 			other.setPos(me.getX() + forwardX * ahead - forwardZ * across, me.getY(), me.getZ() + forwardZ * ahead + forwardX * across);
 			other.setYRot(me.getYRot() + 180);
 			other.yBodyRot = other.yHeadRot = me.getYRot() + 180;
+			//? if >=26.4 {
+			/*// 26.4: an entity made on the client has no id until it's given one (negative: not a server's id).
+			other.setId(-1000 - i);
+			*///?}
 			mc.level.addEntity(other);
 		}
 	}

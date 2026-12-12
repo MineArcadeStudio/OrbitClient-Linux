@@ -19,6 +19,9 @@ public class OrbitMixinPlugin implements IMixinConfigPlugin {
 		//? if >=26.2 {
 		/*mixins.add("GuiScreenMixin");
 		*///?}
+		//? if >=26.4 {
+		/*mixins.add("PlayerTabOverlayInvoker");
+		*///?}
 		//? if >=1.21.6
 		mixins.add("PostChainAccessor");
 		//? if >=1.20.5 <1.21.6 {
