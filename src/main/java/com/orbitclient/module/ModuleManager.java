@@ -46,6 +46,7 @@ public final class ModuleManager {
 		register(new PlaytimeModule());
 		register(new PotionCounterModule());
 		register(new PotionEffectsModule());
+		register(new VoiceChatModule());
 		register(new ReachDisplayModule());
 		register(new SaturationModule());
 		register(new SpeedModule());

@@ -9,7 +9,8 @@
 	"icon": "assets/orbitclient/icon.png",
 	"environment": "client",
 	"entrypoints": {
-		"client": ["com.orbitclient.OrbitClient"]
+		"client": ["com.orbitclient.OrbitClient"],
+		"voicechat": ["com.orbitclient.compat.svc.OrbitVoicechatPlugin"]
 	},
 	"mixins": ["orbitclient.mixins.json"],
 	"depends": {
