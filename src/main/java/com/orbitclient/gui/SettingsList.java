@@ -264,6 +264,17 @@ public class SettingsList {
 				fill = Render2D.lerpColor(0xFF2B4C8A, 0xFF3D68B8, pulse);
 				border = Theme.CAT_HUD;
 			}
+			// The same key in Minecraft's own controls (or another mod's, like Simple Voice Chat): say so here,
+			// since the Controls screen doesn't know Orbit's keys.
+			String clash = waiting ? null : com.orbitclient.compat.KeyClash.with(k);
+			if (clash != null) {
+				border = 0xFFFFB020;
+				int room = bx - 8 - (x + 8 + UiText.font().width(k.getName()) + 8);
+				if (room >= 40) {
+					String note = UiText.ellipsize("also: " + clash, room);
+					UiText.text(g, note, bx - 8 - UiText.font().width(note), ry + 7, 0xFFFFB020);
+				}
+			}
 			Render2D.roundedRectBordered(g, bx, ry + 4, bw, 14, 4, fill, border);
 			UiText.centered(g, waiting ? "Key or mouse..." : k.getKeyName(), bx + bw / 2, ry + 7, waiting ? 0xFFFFFFFF : Theme.O_TEXT);
 		} else if (s instanceof TextSetting t) {

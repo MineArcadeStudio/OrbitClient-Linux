@@ -82,6 +82,7 @@ public class OrbitClient implements ClientModInitializer {
 			com.orbitclient.social.Friends.tick();
 			com.orbitclient.social.Whereabouts.tick(client);
 			ModuleManager.get(com.orbitclient.module.hud.PartyChatModule.class).tickAlways();
+			ModuleManager.get(com.orbitclient.module.hud.VoiceChatModule.class).tickAlways();
 			com.orbitclient.cape.ClothCape.tickAll(client);
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {

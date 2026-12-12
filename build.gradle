@@ -31,7 +31,18 @@ base {
 	archivesName = project.archives_base_name
 }
 
+repositories {
+	// Simple Voice Chat's plugin API (compat/svc).
+	maven {
+		name = 'henkelmax'
+		url = 'https://maven.maxhenkel.de/repository/public'
+		content { includeGroup 'de.maxhenkel.voicechat' }
+	}
+}
+
 dependencies {
+	// Only compiled against: the plugin class is loaded by Simple Voice Chat, when that mod is installed.
+	compileOnly 'de.maxhenkel.voicechat:voicechat-api:2.6.0'
 	minecraft "com.mojang:minecraft:${mc}"
 	loomx.applyMojangMappings()
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
