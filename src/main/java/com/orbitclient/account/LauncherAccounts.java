@@ -15,18 +15,24 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The accounts Orbit Launcher signed in (%APPDATA%\.orbitlauncher\accounts.json), and switching the
- * running game to one of them. Tokens are renewed through Microsoft when they're about to expire and
+ * The accounts Orbit Launcher signed in ({@code accounts.json} in {@link #launcherRoot()}), and
+ * switching the running game to one of them. Tokens are renewed through Microsoft when they're about to expire and
  * written back to the launcher's file. Tokens are never shown or logged.
  */
 public final class LauncherAccounts {
@@ -40,9 +46,46 @@ public final class LauncherAccounts {
 	}
 
 	public static Path file() {
-		String appData = System.getenv("APPDATA");
-		if (appData == null || appData.isBlank()) throw new IllegalStateException("APPDATA is not set");
-		return Path.of(appData, ".orbitlauncher", "accounts.json");
+		return launcherRoot().resolve("accounts.json");
+	}
+
+	/**
+	 * Orbit Launcher's data folder, resolved the same way the launcher does:
+	 * <ol>
+	 * <li>{@code -Dorbit.launcher.dir}, which the launcher passes to the game;</li>
+	 * <li>{@code ORBIT_LAUNCHER_DATA_DIR}, then the old {@code MINEARCADE_DATA_DIR};</li>
+	 * <li>the OS data folder ({@code %APPDATA%}, {@code ~/Library/Application Support}, or
+	 * {@code $XDG_DATA_HOME} / {@code ~/.local/share}) plus {@code .orbitlauncher}, or the
+	 * pre-rename {@code .minearcade} when only that one exists.</li>
+	 * </ol>
+	 */
+	public static Path launcherRoot() {
+		String explicit = firstSet(System.getProperty("orbit.launcher.dir"), System.getenv("ORBIT_LAUNCHER_DATA_DIR"), System.getenv("MINEARCADE_DATA_DIR"));
+		if (explicit != null) return Path.of(explicit);
+		Path data = osDataDir();
+		Path root = data.resolve(".orbitlauncher");
+		Path legacy = data.resolve(".minearcade");
+		return !Files.isDirectory(root) && Files.isDirectory(legacy) ? legacy : root;
+	}
+
+	private static Path osDataDir() {
+		String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+		String home = System.getProperty("user.home", ".");
+		if (os.contains("win")) {
+			String appData = firstSet(System.getenv("APPDATA"));
+			if (appData == null) throw new IllegalStateException("APPDATA is not set");
+			return Path.of(appData);
+		}
+		if (os.contains("mac")) return Path.of(home, "Library", "Application Support");
+		// XDG: only an absolute XDG_DATA_HOME counts, as in the spec (and the launcher's dirs crate).
+		String xdg = firstSet(System.getenv("XDG_DATA_HOME"));
+		if (xdg != null && Path.of(xdg).isAbsolute()) return Path.of(xdg);
+		return Path.of(home, ".local", "share");
+	}
+
+	private static String firstSet(String... values) {
+		for (String v : values) if (v != null && !v.isBlank()) return v;
+		return null;
 	}
 
 	/** Every account in the launcher's file; throws if the file can't be read. */
@@ -103,7 +146,7 @@ public final class LauncherAccounts {
 				if (!tokens.refresh.isBlank()) saved.addProperty("refreshToken", tokens.refresh);
 			}
 			Path temp = file.resolveSibling("accounts.json.tmp");
-			Files.writeString(temp, new GsonBuilder().setPrettyPrinting().create().toJson(root));
+			writePrivate(temp, new GsonBuilder().setPrettyPrinting().create().toJson(root));
 			try {
 				Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 			} catch (AtomicMoveNotSupportedException e) {
@@ -111,6 +154,21 @@ public final class LauncherAccounts {
 			}
 		} catch (Exception e) {
 			// The game is signed in either way; the launcher keeps its old active account.
+		}
+	}
+
+	/**
+	 * Writes the file readable by its owner only where the file system has POSIX permissions, as the
+	 * launcher does: the rename that follows keeps these permissions, and the file holds tokens.
+	 */
+	private static void writePrivate(Path temp, String json) throws Exception {
+		if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+			Set<PosixFilePermission> ownerOnly = PosixFilePermissions.fromString("rw-------");
+			Files.deleteIfExists(temp); // a temp file left by a crash may have wider permissions
+			Files.createFile(temp, PosixFilePermissions.asFileAttribute(ownerOnly));
+			Files.writeString(temp, json, StandardOpenOption.TRUNCATE_EXISTING);
+		} else {
+			Files.writeString(temp, json);
 		}
 	}
 
